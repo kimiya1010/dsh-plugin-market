@@ -126,6 +126,43 @@ async function searchGitHub(query) {
 }
 
 /**
+ * Inspect a GitHub repo's root `package.json` to decide whether it is a
+ * directly-installable DSH bundle: it must declare `dsh.bundle.patch` and must
+ * not be `private: true` (private packages cannot be installed from git).
+ * Tries the reported default branch first, then `main`, then `master`.
+ * Returns a decision object; `found` is false when no branch yields a manifest.
+ */
+async function inspectRepo(fullName, defaultBranch) {
+  const branches = [...new Set([defaultBranch, "main", "master"].filter(Boolean))];
+  for (const branch of branches) {
+    const url = `https://raw.githubusercontent.com/${fullName}/${branch}/package.json`;
+    try {
+      const response = await fetch(url, {
+        headers: {
+          "user-agent": USER_AGENT,
+          accept: "application/vnd.github.raw+json"
+        }
+      });
+      if (!response.ok) continue;
+      const pkg = await response.json();
+      const hasBundle = typeof pkg?.dsh?.bundle?.patch === "string";
+      const isPrivate = pkg?.private === true;
+      return {
+        found: true,
+        hasBundle,
+        isPrivate,
+        installable: hasBundle && !isPrivate,
+        packageName: typeof pkg?.name === "string" ? pkg.name : "",
+        branch
+      };
+    } catch {
+      /* try the next branch */
+    }
+  }
+  return { found: false, hasBundle: false, isPrivate: false, installable: false };
+}
+
+/**
  * Run one `dsh plugin` invocation: `add <spec>` or `remove <name>`.
  * The `dsh` CLI forwards to pnpm in the profile directory and then reconciles
  * `dsh.profile.bundles`. We stream its stdout/stderr back so the UI can show
@@ -193,14 +230,35 @@ function createHandler(profileDir) {
         const bundles = await listInstalled(profileDir);
         return json(res, 200, { ok: true, bundles });
       }
+      if (endpoint === "inspect" && method === "GET") {
+        const params = new URL(req.url ?? "/", "http://localhost").searchParams;
+        const repo = params.get("repo") ?? "";
+        if (!repo.includes("/")) {
+          return json(res, 400, { ok: false, error: "bad-request", message: "需要 repo 参数（owner/repo）。" });
+        }
+        const branch = params.get("branch") ?? "main";
+        const inspect = await inspectRepo(repo, branch);
+        return json(res, 200, { ok: true, repo, ...inspect });
+      }
       if (endpoint === "install" && method === "POST") {
         const body = await readJsonBody(req);
         if (body === null || typeof body.spec !== "string" || body.spec.trim().length === 0) {
           return json(res, 400, { ok: false, error: "bad-request", message: "需要提供待安装的插件 spec。" });
         }
         const spec = body.spec.trim();
-        // Fire the install; stream progress via a simple log-only response.
-        // We collect the full log and return it in one shot (install is long).
+        // For a `github:owner/repo` spec, pre-check that the repo is a real,
+        // directly-installable bundle before spending time on `dsh plugin add`.
+        const gitMatch = /^github:([^#]+)(?:#(.+))?$/.exec(spec);
+        if (gitMatch) {
+          const fullName = gitMatch[1];
+          const inspect = await inspectRepo(fullName, body.branch ?? "main");
+          if (inspect.found && !inspect.installable) {
+            const reason = inspect.isPrivate
+              ? "该仓库声明为 private，无法从 git 安装。"
+              : "该仓库根 package.json 没有 dsh.bundle 声明，不是可直接安装的插件（很可能发布在 npm，试试它的 npm 包名）。";
+            return json(res, 422, { ok: false, error: "not-installable", message: reason, inspect });
+          }
+        }
         const result = await runPluginCommand(profileDir, ["add", spec]);
         return json(res, result.ok ? 200 : 500, {
           ok: result.ok,

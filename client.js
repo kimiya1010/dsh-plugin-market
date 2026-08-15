@@ -41,7 +41,12 @@ window.__ModuleLoader__.load({
       noInstalled: "暂无已安装的第三方插件。",
       error: "出错了，请查看下方日志或稍后重试。",
       rateLimited: "GitHub 搜索接口达到未登录速率限制，请稍后再试。",
-      log: "安装日志"
+      log: "安装日志",
+      npmHeading: "从 npm 安装",
+      npmPlaceholder: "输入 npm 包名（如 @scope/pkg）…",
+      npmInstall: "安装 npm 包",
+      npmInstalling: "安装中…",
+      npmHint: "有些插件的可安装包发布在 npm 而非 GitHub 仓库，直接输入包名即可安装。"
     };
 
     var en = {
@@ -64,7 +69,12 @@ window.__ModuleLoader__.load({
       noInstalled: "No third-party plugins installed yet.",
       error: "Something went wrong; see the log below or retry.",
       rateLimited: "GitHub search rate limit reached (unauthenticated). Try again later.",
-      log: "Install log"
+      log: "Install log",
+      npmHeading: "Install from npm",
+      npmPlaceholder: "Enter an npm package name (e.g. @scope/pkg)…",
+      npmInstall: "Install npm package",
+      npmInstalling: "Installing…",
+      npmHint: "Some plugins ship their installable package on npm rather than the GitHub repo — enter the package name to install it."
     };
 
     /** Translate helper bound at apply time. */
@@ -85,6 +95,10 @@ window.__ModuleLoader__.load({
       var busy = react.useState(null);
       var busyName = busy[0];
       var setBusy = busy[1];
+
+      var npmState = react.useState("");
+      var npmInput = npmState[0];
+      var setNpmInput = npmState[1];
 
       var log = react.useState("");
       var logText = log[0];
@@ -134,7 +148,7 @@ window.__ModuleLoader__.load({
           body: JSON.stringify({ spec: item.installSpec })
         }).then(function (result) {
           setBusy(null);
-          setLog(result.log || "");
+          setLog(result.message || result.log || "");
           if (result.ok) {
             loadInstalled();
             setSearch(function (prev) {
@@ -145,6 +159,28 @@ window.__ModuleLoader__.load({
               });
               return Object.assign({}, prev, { items: items });
             });
+          }
+        }, function (error) {
+          setBusy(null);
+          setLog(String(error));
+        });
+      }
+
+      function installNpm() {
+        var name = npmInput.trim();
+        if (name.length === 0 || busyName !== null) return;
+        setBusy("npm:" + name);
+        setLog("");
+        api("/api/plugin-market/install", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ spec: name })
+        }).then(function (result) {
+          setBusy(null);
+          setLog(result.message || result.log || "");
+          if (result.ok) {
+            loadInstalled();
+            setNpmInput("");
           }
         }, function (error) {
           setBusy(null);
@@ -285,6 +321,43 @@ window.__ModuleLoader__.load({
             "button",
             { type: "button", style: buttonStyle(false), onClick: runSearch, disabled: search.status === "loading" },
             search.status === "loading" ? t("searching") : t("searchButton")
+          )
+        ),
+        // npm install box
+        React.createElement(
+          "div",
+          { style: { display: "flex", flexDirection: "column", gap: "6px" } },
+          React.createElement("span", { style: { color: "var(--dsw-alias-label-tertiary)", fontSize: "12px" } }, t("npmHeading") + " · " + t("npmHint")),
+          React.createElement(
+            "div",
+            { style: { display: "flex", gap: "8px" } },
+            React.createElement(
+              "input",
+              {
+                type: "text",
+                value: npmInput,
+                placeholder: t("npmPlaceholder"),
+                "aria-label": t("npmPlaceholder"),
+                style: {
+                  flex: 1,
+                  height: "36px",
+                  border: "1px solid var(--dsw-alias-border-l2)",
+                  background: "var(--dsw-alias-bg-layer-1)",
+                  color: "var(--dsw-alias-label-primary)",
+                  borderRadius: "8px",
+                  padding: "0 12px",
+                  fontSize: "13px",
+                  outline: "none"
+                },
+                onKeyDown: function (event) { if (event.key === "Enter") installNpm(); },
+                onChange: function (event) { setNpmInput(event.currentTarget.value); }
+              }
+            ),
+            React.createElement(
+              "button",
+              { type: "button", style: buttonStyle(false), onClick: installNpm, disabled: busyName !== null || npmInput.trim().length === 0 },
+              busyName !== null && busyName.indexOf("npm:") === 0 ? t("npmInstalling") : t("npmInstall")
+            )
           )
         ),
         // Results
