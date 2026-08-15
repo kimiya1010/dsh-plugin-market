@@ -15,3 +15,6 @@ yarn.lock
 
 # OS
 Thumbs.db
+
+# Local-only helper scripts (machine-specific paths, not for publishing)
+scripts/
