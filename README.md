@@ -1,6 +1,6 @@
 # dsh-plugin-market
 
-*[简体中文](#简体中文) | English*
+*[English](README.md) | [简体中文](#简体中文)*
 
 A DeepSeek Harness (DSH) plugin that lets users **search for and install other plugins directly from the web GUI** — no need to drop to a command line.
 
@@ -11,8 +11,6 @@ It adds a **"Plugin market"** tab under **Settings → Plugins**:
 - ⚡ One-click install (internally runs `dsh plugin --profile web add github:owner/repo`)
 - 🗑️ One-click uninstall of installed third-party plugins
 - 📦 List the plugins currently installed in the profile (`dsh.profile.bundles`)
-
----
 
 ## Install
 
@@ -82,7 +80,8 @@ MIT
 
 ---
 
-## 简体中文
+<details>
+<summary><strong>简体中文</strong></summary>
 
 一个 DeepSeek Harness（DSH）插件：让使用者在 **Web 界面里直接搜索并安装其他插件**，无需离开界面去敲命令行。
 
@@ -156,3 +155,5 @@ npm publish --access public
 ### License
 
 MIT
+
+</details>
