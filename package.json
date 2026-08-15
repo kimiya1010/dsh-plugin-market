@@ -1,0 +1,40 @@
+{
+  "name": "dsh-plugin-market",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness 插件市场：在 Web 界面里直接搜索 GitHub 上的 dsh-plugin 插件并一键安装到当前 profile。",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kimiya1010/dsh-plugin-market.git"
+  },
+  "type": "module",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-api-remotes"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1"
+  },
+  "license": "MIT"
+}

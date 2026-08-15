@@ -1,0 +1,12 @@
+# The dsh-plugin-market bundle: in-GUI plugin search + install.
+#
+# One loader row. Its node half (index.js, the package `main`) registers the
+# /api/plugin-market HTTP bridge on the webserver, while its browser half
+# (client.js, discovered from the `dsh.client` declaration + exports["./client"])
+# renders the Settings "插件市场" tab and calls back to that same-origin route.
+#
+# The row references this package by name so Node resolution finds the
+# installed code from the profile's own node_modules.
+- insert:
+    - id: plugin-market
+      name: 'dsh-plugin-market'
